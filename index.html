@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AR BD SHOP — Diamond Top-up & Digital Services</title>
+<meta name="theme-color" content="#0F0B1E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          deep:'#0F0B1E', panel:'#171126', card:'#1E1733', cardhi:'#271D45',
+          violet:'#8B5CF6', violetdk:'#6D28D9', cyan:'#22D3EE', gold:'#F5B94A',
+          ink:'#F5F3FF', muted:'#9C93B8', danger:'#F87171', success:'#34D399',
+        },
+        fontFamily: { display:['"Space Grotesk"','sans-serif'], body:['"Inter"','sans-serif'] },
+        boxShadow: {
+          glow:'0 0 0 1px rgba(139,92,246,0.35), 0 8px 24px -8px rgba(139,92,246,0.45)',
+          card:'0 4px 20px -6px rgba(0,0,0,0.5)',
+        }
+      }
+    }
+  }
+</script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  html, body { background:#0F0B1E; overscroll-behavior-y: none; }
+  body { font-family:'Inter',sans-serif; }
+  h1,h2,h3,h4,.font-display { font-family:'Space Grotesk',sans-serif; }
+  ::-webkit-scrollbar { display:none; }
+  * { scrollbar-width:none; -ms-overflow-style:none; }
+  .view { display:none; }
+  .view.active { display:block; animation: fadeUp .28s ease both; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);} }
+  .facets {
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(139,92,246,0.20), transparent 40%),
+      radial-gradient(circle at 85% 0%, rgba(34,211,238,0.15), transparent 45%);
+  }
+  .facet-svg { position:absolute;inset:0;width:100%;height:100%;opacity:0.5;pointer-events:none; }
+  .nav-btn.active .nav-icon { color:#22D3EE; }
+  .nav-btn.active .nav-label { color:#F5F3FF; }
+  .nav-btn .nav-label { color:#665F82; }
+  .nav-btn .nav-icon { color:#665F82; }
+  .modal-backdrop { backdrop-filter: blur(4px); }
+  .diamond-dot { width:6px;height:6px;background:#22D3EE;transform:rotate(45deg);display:inline-block;border-radius:1px; }
+  input[type=text],input[type=number],input[type=password],input[type=email],input[type=tel],select {
+    background:#1E1733;border:1px solid #322753;color:#F5F3FF;
+  }
+  input::placeholder { color:#665F82; }
+  input:focus,select:focus { outline:none;border-color:#8B5CF6;box-shadow:0 0 0 3px rgba(139,92,246,0.25); }
+  .skeleton { background:linear-gradient(90deg,#1E1733 25%,#271D45 37%,#1E1733 63%);background-size:400% 100%;animation:shimmer 1.4s ease infinite; }
+  @keyframes shimmer { 0%{background-position:100% 50%}100%{background-position:0 50%} }
+  .toast { animation: toastIn .25s ease both; }
+  @keyframes toastIn { from{opacity:0;transform:translateY(10px) translateX(-50%);}to{opacity:1;transform:translateY(0) translateX(-50%);} }
+  .offline-bar { animation: fadeUp .2s ease both; }
+  marquee { will-change: transform; }
+  .banner-dot { width:6px;height:6px;border-radius:999px;background:rgba(255,255,255,0.35);transition:all .2s ease; }
+  .banner-dot.active { width:16px;background:#22D3EE; }
+</style>
+</head>
+
+<body class="bg-deep text-ink font-body min-h-screen">
+<div class="max-w-md mx-auto min-h-screen relative bg-deep flex flex-col">
+
+  <!-- Offline indicator -->
+  <div id="offline-bar" class="offline-bar hidden sticky top-0 z-40 bg-danger/15 border-b border-danger/30 text-danger text-[11px] font-medium text-center py-1.5">
+    You're offline — showing last saved data
+  </div>
+
+  <!-- TOP NOTICE TICKER -->
+  <div class="bg-violetdk/30 border-b border-violet/20 overflow-hidden py-1.5 px-3 flex items-center gap-2">
+    <div class="flex items-center gap-1 text-[11px] font-semibold text-cyan uppercase tracking-wider flex-shrink-0">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      Notice:
+    </div>
+    <div class="overflow-hidden flex-1">
+      <marquee scrollamount="4" id="top-ticker-text" class="text-xs text-ink">Welcome to AR BD SHOP! Instant automated delivery for Free Fire diamonds & digital items. Secure your transactions now.</marquee>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-deep/90 backdrop-blur border-b border-white/5">
+    <div class="facets relative px-4 pt-3 pb-3">
+      <svg class="facet-svg" viewBox="0 0 400 90" preserveAspectRatio="none">
+        <polygon points="0,0 90,0 40,90 0,60" fill="#8B5CF6" opacity="0.06"/>
+        <polygon points="330,0 400,0 400,50 370,90" fill="#22D3EE" opacity="0.07"/>
+      </svg>
+      <div class="relative flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-violet to-cyan flex items-center justify-center shadow-glow overflow-hidden">
+            <img id="header-logo-img" src="" alt="Logo" class="w-full h-full object-cover hidden">
+            <svg id="header-logo-svg" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 9L12 22L20 9L12 2Z" fill="#0F0B1E"/></svg>
+          </div>
+          <div class="leading-tight">
+            <p class="font-display font-700 text-[15px] tracking-tight">AR BD SHOP</p>
+            <p class="text-[10px] text-muted -mt-0.5">Top-up & Digital Services</p>
+          </div>
+        </div>
+        <button onclick="switchView('account')" id="header-avatar-btn" class="w-9 h-9 rounded-full bg-card border border-white/10 flex items-center justify-center text-xs font-semibold text-muted">?</button>
+      </div>
+      <div class="relative mt-3 rounded-xl bg-card/80 border border-white/5 px-3 py-2.5 flex items-center justify-between">
+        <div>
+          <p class="text-[10px] text-muted uppercase tracking-wide">Wallet balance</p>
+          <p id="wallet-balance-header" class="font-display text-lg font-600 text-gold">৳ 0.00</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="refreshWallet(true)" id="wallet-refresh-btn" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition">
+            <svg id="wallet-refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+          </button>
+          <button onclick="switchView('addmoney')" class="px-3 h-8 rounded-lg bg-gradient-to-r from-violet to-violetdk text-xs font-semibold flex items-center gap-1 active:scale-95 transition">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Add
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 px-4 pt-4 pb-28">
+
+    <!-- HOME -->
+    <section id="view-home" class="view active">
+
+      <!-- WELCOME BANNER (now supports the admin panel's multi-banner array) -->
+      <div id="welcome-banner-container" class="relative rounded-2xl overflow-hidden bg-card border border-white/10 mb-4 shadow-card">
+        <div class="w-full h-36 bg-cardhi relative overflow-hidden flex items-center justify-center">
+          <img id="banner-image" src="https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=800&q=80" alt="Banner" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=800&q=80'">
+          <div class="absolute inset-0 bg-gradient-to-t from-deep/90 via-deep/30 to-transparent flex flex-col justify-end p-3.5">
+            <p id="banner-title" class="font-display font-700 text-sm text-ink">Instant Gaming Top-up</p>
+            <p id="banner-subtitle" class="text-[11px] text-muted">Safe, Fast & Automated Delivery 24/7</p>
+          </div>
+          <!-- Dots shown only when there are 2+ banners -->
+          <div id="banner-dots" class="hidden absolute bottom-2.5 right-3 flex items-center gap-1.5 z-10"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display text-[15px] font-600">Categories</h2>
+        <span class="text-[11px] text-muted" id="home-cat-count"></span>
+      </div>
+      <div id="category-grid" class="grid grid-cols-2 gap-3"></div>
+      <div id="home-empty" class="hidden text-center py-16">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-card flex items-center justify-center mb-3">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="1.6"><path d="M12 2L4 9L12 22L20 9L12 2Z"/></svg>
+        </div>
+        <p class="text-sm font-medium">No categories yet</p>
+        <p class="text-xs text-muted mt-1">Products will show up here once added.</p>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="view-orders" class="view">
+      <h2 class="font-display text-[15px] font-600 mb-3">My orders</h2>
+      <div id="orders-list" class="space-y-2.5"></div>
+      <div id="orders-empty" class="hidden text-center py-16">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-card flex items-center justify-center mb-3">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="1.6"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2"/></svg>
+        </div>
+        <p class="text-sm font-medium">No orders yet</p>
+        <p class="text-xs text-muted mt-1">Buy something from Home and it'll land here.</p>
+      </div>
+      <div id="orders-signedout" class="hidden text-center py-16">
+        <p class="text-sm font-medium">Sign in to see your orders</p>
+        <button onclick="switchView('account')" class="mt-3 px-4 py-2 rounded-lg bg-violet text-xs font-semibold">Go to My Account</button>
+      </div>
+    </section>
+
+    <!-- ADD MONEY -->
+    <section id="view-addmoney" class="view">
+      <h2 class="font-display text-[15px] font-600 mb-1">Add money</h2>
+      <p class="text-xs text-muted mb-4">Follow the steps below to securely top up your wallet balance.</p>
+
+      <div class="space-y-4">
+        <div class="rounded-2xl bg-card border border-white/5 p-4">
+          <p class="font-display text-[13px] font-600 mb-2.5 text-violet">Step 1: Enter Amount & Select Method</p>
+          <div class="space-y-3">
+            <div>
+              <label class="text-xs text-muted mb-1 block">Amount to Add (৳)</label>
+              <input id="topup-amount" type="number" min="10" placeholder="e.g. 500" class="w-full h-11 rounded-lg px-3 text-sm">
+            </div>
+            <div>
+              <label class="text-xs text-muted mb-1 block">Payment Provider</label>
+              <select id="topup-method" class="w-full h-11 rounded-lg px-3 text-sm" onchange="updatePaymentAgentInfo()">
+                <option value="">Select payment method</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="topup-step3-box" class="rounded-2xl bg-card border border-white/5 p-4 hidden">
+          <p class="font-display text-[13px] font-600 mb-2.5 text-cyan">Step 2: Send Money & Enter TrxID</p>
+          <div class="rounded-xl bg-deep/60 p-3 mb-3 border border-white/5 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] text-muted uppercase tracking-wider" id="agent-type-label">Send Money Number</p>
+              <p id="agent-number-display" class="font-mono text-sm font-bold text-gold mt-0.5">—</p>
+            </div>
+            <button onclick="copyAgentNumber()" class="px-3 h-8 rounded-lg bg-violet/20 border border-violet/30 text-xs font-semibold text-cyan active:scale-95 transition">Copy Number</button>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="text-xs text-muted mb-1 block">Transaction ID (TrxID)</label>
+              <input id="topup-trxid" type="text" placeholder="e.g. 8N7Q2K5X" class="w-full h-11 rounded-lg px-3 text-sm font-mono uppercase">
+            </div>
+            <div>
+              <label class="text-xs text-muted mb-1 block">Sender Phone Number</label>
+              <input id="topup-number" type="tel" placeholder="01XXXXXXXXX" class="w-full h-11 rounded-lg px-3 text-sm">
+            </div>
+            <button onclick="submitTopupRequest()" id="topup-submit-btn" class="w-full h-11 rounded-lg bg-gradient-to-r from-violet to-violetdk font-semibold text-sm active:scale-[0.98] transition">Submit Top-up Request</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <p class="font-display text-[13px] font-600 mb-2.5">Your top-up history</p>
+        <div id="topup-requests-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- MY CODES -->
+    <section id="view-codes" class="view">
+      <h2 class="font-display text-[15px] font-600 mb-3">My codes</h2>
+      <div id="codes-list" class="space-y-2.5"></div>
+      <div id="codes-empty" class="hidden text-center py-16">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-card flex items-center justify-center mb-3">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="1.6"><path d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 0 0 1.946-.806 3.42 3.42 0 0 1 4.438 0 3.42 3.42 0 0 0 1.946.806 3.42 3.42 0 0 1 3.138 3.138 3.42 3.42 0 0 0 .806 1.946 3.42 3.42 0 0 1 0 4.438 3.42 3.42 0 0 0-.806 1.946 3.42 3.42 0 0 1-3.138 3.138 3.42 3.42 0 0 0-1.946.806 3.42 3.42 0 0 1-4.438 0 3.42 3.42 0 0 0-1.946-.806 3.42 3.42 0 0 1-3.138-3.138 3.42 3.42 0 0 0-.806-1.946 3.42 3.42 0 0 1 0-4.438 3.42 3.42 0 0 0 .806-1.946 3.42 3.42 0 0 1 3.138-3.138z"/></svg>
+        </div>
+        <p class="text-sm font-medium">No codes yet</p>
+        <p class="text-xs text-muted mt-1">Redeem codes from completed orders appear here.</p>
+      </div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section id="view-account" class="view">
+      <div id="auth-box" class="hidden">
+        <h2 class="font-display text-[15px] font-600 mb-1" id="auth-title">Welcome back</h2>
+        <p class="text-xs text-muted mb-4" id="auth-sub">Sign in to track orders, wallet and codes.</p>
+        <div class="space-y-2.5">
+          <input id="auth-name" type="text" placeholder="Full name" class="w-full h-11 rounded-lg px-3 text-sm hidden" onkeydown="if(event.key==='Enter')handleAuthSubmit()">
+          <input id="auth-email" type="email" placeholder="Email address" class="w-full h-11 rounded-lg px-3 text-sm" onkeydown="if(event.key==='Enter')handleAuthSubmit()">
+          <div class="relative">
+            <input id="auth-password" type="password" placeholder="Password" class="w-full h-11 rounded-lg px-3 pr-10 text-sm" onkeydown="if(event.key==='Enter')handleAuthSubmit()">
+            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-0 top-0 h-11 w-10 flex items-center justify-center text-muted">
+              <svg id="pw-eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <p id="auth-error" class="text-xs text-danger hidden"></p>
+          <button onclick="handleAuthSubmit()" id="auth-submit-btn" class="w-full h-11 rounded-lg bg-gradient-to-r from-violet to-violetdk font-semibold text-sm active:scale-[0.98] transition">Sign in</button>
+          <div class="flex items-center justify-between">
+            <button onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-xs font-medium text-muted">New here? Create an account</button>
+            <button onclick="handleForgotPassword()" id="auth-forgot-btn" class="text-xs font-medium text-cyan">Forgot password?</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- USER PROFILE DASHBOARD -->
+      <div id="profile-box" class="hidden">
+        <div class="relative rounded-2xl overflow-hidden bg-card border border-white/5 p-4 mb-4 facets">
+          <svg class="facet-svg" viewBox="0 0 400 120" preserveAspectRatio="none">
+            <polygon points="0,0 120,0 60,120 0,90" fill="#8B5CF6" opacity="0.08"/>
+            <polygon points="300,0 400,0 400,70 350,120" fill="#22D3EE" opacity="0.08"/>
+          </svg>
+          <div class="relative flex items-center gap-3">
+            <div id="profile-avatar" class="w-12 h-12 rounded-full bg-gradient-to-br from-violet to-cyan flex items-center justify-center font-display font-700 text-sm">U</div>
+            <div class="flex-1 min-w-0">
+              <p id="profile-name" class="font-display font-600 text-sm truncate">—</p>
+              <p id="profile-email" class="text-xs text-muted truncate">—</p>
+            </div>
+          </div>
+          <div class="relative mt-4 pt-3 border-t border-white/10 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-deep/40 rounded-xl p-2">
+              <p class="text-[9px] text-muted uppercase tracking-wide">Orders</p>
+              <p id="profile-total-orders" class="font-display text-sm font-700 text-ink mt-0.5">0</p>
+            </div>
+            <div class="bg-deep/40 rounded-xl p-2">
+              <p class="text-[9px] text-muted uppercase tracking-wide">Spent</p>
+              <p id="profile-total-spent" class="font-display text-xs font-700 text-gold mt-1">৳0</p>
+            </div>
+            <div class="bg-deep/40 rounded-xl p-2">
+              <p class="text-[9px] text-muted uppercase tracking-wide">Balance</p>
+              <p id="profile-balance" class="font-display text-xs font-700 text-success mt-1">৳0</p>
+            </div>
+          </div>
+          <div class="relative mt-3 flex items-center justify-between pt-2 border-t border-white/5">
+            <span class="text-[11px] text-muted">Last Order: <span id="profile-last-order" class="text-ink font-medium">None</span></span>
+            <button onclick="switchView('addmoney')" class="px-3 h-8 rounded-lg bg-violet/30 text-cyan text-xs font-semibold">Top up wallet</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <button class="w-full flex items-center justify-between px-4 h-12 rounded-xl bg-card border border-white/5">
+            <span class="text-sm flex items-center gap-2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>User ID</span>
+            <span id="profile-uid" class="text-xs text-muted font-mono">—</span>
+          </button>
+
+          <button onclick="doSignOut()" class="w-full flex items-center justify-between px-4 h-12 rounded-xl bg-card border border-white/5 text-danger">
+            <span class="text-sm flex items-center gap-2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Sign out</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER & STAY CONNECTED / SUPPORT CENTER -->
+  <footer class="bg-panel border-t border-white/5 px-4 pt-6 pb-24 text-center">
+
+    <!-- STAY CONNECTED SECTION -->
+    <div class="mb-6 text-left bg-card/60 p-4 rounded-2xl border border-white/5">
+      <p class="font-display font-700 text-sm tracking-wide mb-1">STAY CONNECTED</p>
+      <p class="text-xs text-muted mb-3">যেকোনো সমস্যায় পড়লে টেলিগ্রামে বা সোশ্যাল মিডিয়ায় যোগাযোগ করবেন, তাহলে দ্রুত সমাধান পেয়ে যাবেন।</p>
+      <div class="flex items-center gap-3">
+        <a id="footer-fb" href="https://facebook.com" target="_blank" rel="noopener" class="w-10 h-10 rounded-xl bg-card border border-white/10 flex items-center justify-center text-muted hover:text-cyan transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+        </a>
+        <a id="footer-insta" href="https://instagram.com" target="_blank" rel="noopener" class="w-10 h-10 rounded-xl bg-card border border-white/10 flex items-center justify-center text-muted hover:text-cyan transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+        </a>
+        <a id="footer-yt" href="https://youtube.com" target="_blank" rel="noopener" class="w-10 h-10 rounded-xl bg-card border border-white/10 flex items-center justify-center text-muted hover:text-cyan transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 0 0-1.95 1.96A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.95 1.96C5.12 19.5 12 19.5 12 19.5s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.96 29 29 0 0 0 .46-5.33 29 29 0 0 0-.46-5.33zM9.75 15.02V8.48l5.75 3.27-5.75 3.27z"/></svg>
+        </a>
+        <a id="footer-telegram" href="https://t.me/" target="_blank" rel="noopener" class="w-10 h-10 rounded-xl bg-card border border-white/10 flex items-center justify-center text-muted hover:text-cyan transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 2.9 2.6 10.6c-1.3.5-1.3 1.2-.2 1.6l4.9 1.5 1.9 5.8c.2.6.4.9.9.9.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14.1c.3-1.3-.5-1.9-1.5-1.4z"/></svg>
+        </a>
+        <a id="footer-email" href="mailto:arbdshopsupport@gmail.com" class="w-10 h-10 rounded-xl bg-card border border-white/10 flex items-center justify-center text-muted hover:text-cyan transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="m22 6-10 7L2 6"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- SUPPORT CENTER SECTION -->
+    <div class="mb-6 text-left">
+      <p class="font-display font-700 text-sm tracking-wide mb-3">SUPPORT CENTER</p>
+      <div class="space-y-2.5">
+        <a id="support-whatsapp-link" href="https://wa.me/" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 rounded-xl bg-card border border-white/5 hover:border-success/40 transition">
+          <div class="w-10 h-10 rounded-xl bg-success/15 flex items-center justify-center text-success flex-shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.4A10 10 0 1 0 12 2zm0 18.2a8.1 8.1 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-.2-.1-1-.4-2-1.2-.7-.6-1.2-1.4-1.4-1.6-.1-.2 0-.4.1-.5l.4-.4c.1-.1.2-.2.2-.4.1-.1 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 1.9 0 1.1.8 2.2 1 2.4.1.1 1.6 2.5 4 3.5.5.2 1 .4 1.3.5.5.2 1 .1 1.4.1.4-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1-.1-.1-.2-.2-.4-.3z"/></svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs text-muted" id="wa-time-label">Help line [9AM-12PM]</p>
+            <p class="text-sm font-semibold text-ink">Whatsapp HelpLine</p>
+          </div>
+        </a>
+
+        <a id="support-telegram-link" href="https://t.me/" target="_blank" rel="noopener" class="flex items-center gap-3 p-3 rounded-xl bg-card border border-white/5 hover:border-cyan/40 transition">
+          <div class="w-10 h-10 rounded-xl bg-cyan/15 flex items-center justify-center text-cyan flex-shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 2.9 2.6 10.6c-1.3.5-1.3 1.2-.2 1.6l4.9 1.5 1.9 5.8c.2.6.4.9.9.9.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14.1c.3-1.3-.5-1.9-1.5-1.4z"/></svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs text-muted" id="tg-time-label">Help line [9AM-12PM]</p>
+            <p class="text-sm font-semibold text-ink">টেলিগ্রামে সাপোর্ট</p>
+          </div>
+        </a>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-center gap-2 mb-2">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-violet to-cyan flex items-center justify-center">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 9L12 22L20 9L12 2Z" fill="#0F0B1E"/></svg>
+      </div>
+      <span class="font-display font-700 text-sm tracking-tight">AR BD SHOP</span>
+    </div>
+    <p class="text-[11px] text-muted">© 2026 AR BD SHOP. All rights reserved.</p>
+  </footer>
+
+  <!-- FLOATING SUPPORT BUTTON & MENU -->
+  <div class="fixed z-30" style="right:16px; bottom:84px;">
+    <div id="support-submenu" class="hidden mb-3 w-64 bg-panel border border-white/10 rounded-2xl shadow-card p-3 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-white/5">
+        <p class="font-display text-xs font-600 text-ink">Customer Support Agents</p>
+        <button onclick="toggleSupportMenu()" class="text-muted hover:text-ink">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div>
+        <p class="text-[10px] text-cyan font-semibold uppercase tracking-wider mb-1.5">Telegram Channels / Groups</p>
+        <div id="telegram-agents-list" class="space-y-1.5"></div>
+      </div>
+
+      <div class="pt-2 border-t border-white/5">
+        <p class="text-[10px] text-success font-semibold uppercase tracking-wider mb-1.5">WhatsApp Helpline</p>
+        <div id="whatsapp-agents-list" class="space-y-1.5"></div>
+      </div>
+    </div>
+
+    <button onclick="toggleSupportMenu()" class="w-12 h-12 rounded-full bg-gradient-to-r from-violet to-cyan flex items-center justify-center shadow-glow active:scale-95 transition">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F0B1E" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </button>
+  </div>
+
+  <!-- Bottom nav -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-panel border-t border-white/5">
+    <div class="grid grid-cols-5">
+      <button class="nav-btn active flex flex-col items-center gap-1 py-2.5" data-view="home" onclick="switchView('home')">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5 12 3l9 6.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="nav-label text-[10px] font-medium">Home</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center gap-1 py-2.5" data-view="orders" onclick="switchView('orders')">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2"/></svg>
+        <span class="nav-label text-[10px] font-medium">Orders</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center gap-1 py-2.5" data-view="addmoney" onclick="switchView('addmoney')">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        <span class="nav-label text-[10px] font-medium">Add money</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center gap-1 py-2.5" data-view="codes" onclick="switchView('codes')">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18M8 15h.01M12 15h4"/></svg>
+        <span class="nav-label text-[10px] font-medium">My codes</span>
+      </button>
+      <button class="nav-btn flex flex-col items-center gap-1 py-2.5" data-view="account" onclick="switchView('account')">
+        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+        <span class="nav-label text-[10px] font-medium">Account</span>
+      </button>
+    </div>
+  </nav>
+
+</div>
+
+<!-- Modal: Category -->
+<div id="modal-category" class="fixed inset-0 z-40 hidden modal-backdrop bg-black/60 flex items-end justify-center">
+  <div class="w-full max-w-md bg-panel rounded-t-3xl max-h-[85vh] flex flex-col">
+    <div class="px-4 pt-4 pb-2 flex items-center justify-between border-b border-white/5">
+      <div class="flex items-center gap-2.5">
+        <img id="cat-modal-img" src="" class="w-9 h-9 rounded-lg object-cover bg-card" alt="">
+        <h3 id="cat-modal-title" class="font-display font-600 text-[15px]">Category</h3>
+      </div>
+      <button onclick="closeModal('modal-category')" class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="cat-modal-packages" class="overflow-y-auto px-4 py-3 space-y-2.5"></div>
+  </div>
+</div>
+
+<!-- Modal: Purchase -->
+<div id="modal-purchase" class="fixed inset-0 z-50 hidden modal-backdrop bg-black/60 flex items-center justify-center px-4">
+  <div class="w-full max-w-sm bg-panel rounded-2xl p-4 border border-white/10">
+    <h3 class="font-display font-600 text-[15px] mb-1">Confirm purchase</h3>
+    <div class="rounded-xl bg-card p-3 my-3 flex items-center justify-between">
+      <div>
+        <p id="purchase-pkg-name" class="text-sm font-medium">—</p>
+        <p id="purchase-cat-name" class="text-xs text-muted">—</p>
+      </div>
+      <p id="purchase-pkg-price" class="font-display font-700 text-gold">৳0</p>
+    </div>
+    <div id="purchase-uid-wrap" class="mb-3">
+      <label class="text-xs text-muted mb-1 block">Player UID / game ID</label>
+      <input id="purchase-uid-input" type="text" placeholder="Enter your in-game player ID" class="w-full h-11 rounded-lg px-3 text-sm">
+    </div>
+    <p id="purchase-balance-warning" class="hidden text-xs text-danger bg-danger/10 border border-danger/30 rounded-lg px-3 py-2 mb-3">Insufficient balance for this purchase.</p>
+    <div class="flex gap-2">
+      <button onclick="closeModal('modal-purchase')" class="flex-1 h-11 rounded-lg bg-white/5 text-sm font-medium">Cancel</button>
+      <button onclick="confirmPurchase()" id="purchase-confirm-btn" class="flex-1 h-11 rounded-lg bg-gradient-to-r from-violet to-violetdk text-sm font-semibold active:scale-[0.98] transition">Confirm & pay</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden fixed z-[60] left-1/2 -translate-x-1/2 bottom-24 px-4 py-2.5 rounded-xl bg-card border border-white/10 text-sm shadow-card max-w-[90%] text-center"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey:"AIzaSyA86A2cb1ELS-50cLlqCrHS1CXN5aQSGh0",
+  authDomain:"ar-bd-shop-b74fd.firebaseapp.com",
+  projectId:"ar-bd-shop-b74fd",
+  storageBucket:"ar-bd-shop-b74fd.firebasestorage.app",
+  messagingSenderId:"937029760672",
+  appId:"1:937029760672:web:505edbe784387c0b533bc5",
+  measurementId:"G-JYCJD13TQH"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+let currentUser=null, userProfile={name:'',email:'',balance:0};
+let categoriesCache=[], selectedCategory=null, selectedPackage=null, paymentMethodsCache=[];
+let unsubOrders=null, unsubTopups=null, unsubCodes=null, unsubUserDoc=null;
+let authMode='signin';
+let topupSubmitting=false;
+let openModals=[];
+let userOrdersList=[];
+
+/* Home banner state — supports the admin panel's multi-banner array with
+   auto-rotation + tap-to-open-link, while staying backward compatible with
+   the old single bannerImageUrl/bannerTitle/bannerSubtitle fields. */
+let homeBanners=[];
+let homeBannerIndex=0;
+let homeBannerTimer=null;
+
+function money(n){ return '৳ '+(Number(n)||0).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function showToast(msg,isError){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.remove('hidden');
+  t.style.borderColor=isError?'rgba(248,113,113,0.4)':'rgba(255,255,255,0.1)';
+  t.style.color=isError?'#F87171':'#F5F3FF';
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer=setTimeout(()=>t.classList.add('hidden'),2600);
+}
+
+function openModal(id){
+  document.getElementById(id).classList.remove('hidden');
+  openModals.push(id);
+  history.pushState({modal:id},'');
+}
+function closeModal(id){
+  document.getElementById(id).classList.add('hidden');
+  openModals=openModals.filter(m=>m!==id);
+}
+window.addEventListener('popstate',()=>{
+  if(openModals.length){
+    const id=openModals.pop();
+    document.getElementById(id).classList.add('hidden');
+  }
+});
+
+function timeAgo(ts){
+  if(!ts) return '';
+  const d=ts.toDate?ts.toDate():new Date(ts);
+  return d.toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+}
+function statusPill(status){
+  const map={Pending:'bg-gold/15 text-gold border-gold/30',Processing:'bg-cyan/15 text-cyan border-cyan/30',Completed:'bg-success/15 text-success border-success/30',Approved:'bg-success/15 text-success border-success/30',Rejected:'bg-danger/15 text-danger border-danger/30'};
+  return `<span class="text-[10px] font-semibold px-2 py-1 rounded-full border ${map[status]||'bg-white/10 text-muted border-white/10'}">${status}</span>`;
+}
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function updateOnlineStatus(){
+  document.getElementById('offline-bar').classList.toggle('hidden',navigator.onLine);
+}
+window.addEventListener('online',updateOnlineStatus);
+window.addEventListener('offline',updateOnlineStatus);
+updateOnlineStatus();
+
+/* ============================= Home banner rendering =============================
+   FIX (2026-08-19): the admin panel's "Branding & Home" tab saves banners as an
+   ARRAY in settings/general.banners = [{image,title,subtitle,link,order}, ...]
+   (up to 7). This app used to read old single fields (bannerImageUrl/bannerTitle/
+   bannerSubtitle) that the admin panel no longer writes at all — so any banner
+   added/edited from the admin panel never showed up here. Now this reads the
+   same `banners` array the admin panel actually saves, sorted by `order`, with
+   auto-rotation dots when there's more than one, and opens `banner.link` (if
+   set) when tapped. Old single-field data is still supported as a fallback so
+   nothing breaks if that's all that exists. */
+function renderHomeBanner(){
+  const imgEl = document.getElementById('banner-image');
+  const titleEl = document.getElementById('banner-title');
+  const subEl = document.getElementById('banner-subtitle');
+  const container = document.getElementById('welcome-banner-container');
+  const dotsWrap = document.getElementById('banner-dots');
+
+  if(!homeBanners.length){
+    dotsWrap.classList.add('hidden');
+    dotsWrap.innerHTML='';
+    container.style.cursor='';
+    container.onclick=null;
+    return; // keep the default placeholder banner already in the HTML
+  }
+
+  const b = homeBanners[homeBannerIndex] || homeBanners[0];
+  if(b.image) imgEl.src = b.image;
+  titleEl.textContent = b.title || '';
+  subEl.textContent = b.subtitle || '';
+
+  if(b.link){
+    container.style.cursor='pointer';
+    container.onclick=()=>window.open(b.link,'_blank','noopener');
+  } else {
+    container.style.cursor='';
+    container.onclick=null;
+  }
+
+  if(homeBanners.length>1){
+    dotsWrap.classList.remove('hidden');
+    dotsWrap.innerHTML = homeBanners.map((_,i)=>`<span class="banner-dot${i===homeBannerIndex?' active':''}"></span>`).join('');
+  } else {
+    dotsWrap.classList.add('hidden');
+    dotsWrap.innerHTML='';
+  }
+}
+
+function startHomeBannerRotation(){
+  clearInterval(homeBannerTimer);
+  if(homeBanners.length<=1) return;
+  homeBannerTimer=setInterval(()=>{
+    homeBannerIndex=(homeBannerIndex+1)%homeBanners.length;
+    renderHomeBanner();
+  },5000);
+}
+
+/* Load Admin Settings (General & Support Links) */
+function loadAdminSettings(){
+  db.collection('settings').doc('general').onSnapshot(snap=>{
+    if(!snap.exists) return;
+    const d=snap.data();
+
+    if(d.logoUrl){
+      const logoImg = document.getElementById('header-logo-img');
+      const logoSvg = document.getElementById('header-logo-svg');
+      logoImg.src = d.logoUrl;
+      logoImg.classList.remove('hidden');
+      logoSvg.classList.add('hidden');
+    }
+
+    if(d.noticeText) document.getElementById('top-ticker-text').textContent=d.noticeText;
+
+    // ---- Banner (fixed: reads the `banners` array the admin panel saves) ----
+    let banners = Array.isArray(d.banners) ? d.banners.slice() : [];
+    // Backward-compat fallback for the old single-field format
+    if(!banners.length && d.bannerImageUrl && d.bannerImageUrl.trim()!==""){
+      banners=[{ image:d.bannerImageUrl, title:d.bannerTitle||'', subtitle:d.bannerSubtitle||'', link:'', order:1 }];
+    }
+    banners.sort((a,b)=>(a.order??0)-(b.order??0));
+    homeBanners = banners;
+    homeBannerIndex = 0;
+    renderHomeBanner();
+    startHomeBannerRotation();
+
+    if(d.facebookUrl) document.getElementById('footer-fb').href=d.facebookUrl;
+    if(d.instagramUrl) document.getElementById('footer-insta').href=d.instagramUrl;
+    if(d.youtubeUrl) document.getElementById('footer-yt').href=d.youtubeUrl;
+    if(d.telegramUrl) document.getElementById('footer-telegram').href=d.telegramUrl;
+  },err=>console.error('general settings load error',err));
+
+  db.collection('settings').doc('support').onSnapshot(snap=>{
+    const d = snap.exists ? snap.data() : {};
+
+    if(d.supportEmail){
+      document.getElementById('footer-email').href='mailto:'+d.supportEmail;
+    }
+    if(d.supportWhatsapp){
+      document.getElementById('support-whatsapp-link').href=d.supportWhatsapp;
+    }
+    if(d.supportTelegram){
+      document.getElementById('support-telegram-link').href=d.supportTelegram;
+    }
+    if(d.whatsappTimeText){
+      document.getElementById('wa-time-label').textContent=d.whatsappTimeText;
+    }
+    if(d.telegramTimeText){
+      document.getElementById('tg-time-label').textContent=d.telegramTimeText;
+    }
+
+    const tgAgents = (Array.isArray(d.telegramAgents) && d.telegramAgents.length) ? d.telegramAgents : [
+      {name:'Telegram Support', username:'arbdsupport', link:'https://t.me/arbdsupport', avatarUrl:''},
+      {name:'Telegram Support 2', username:'arbdsupport2', link:'https://t.me/arbdsupport2', avatarUrl:''}
+    ];
+    const waAgents = (Array.isArray(d.whatsappAgents) && d.whatsappAgents.length) ? d.whatsappAgents : [
+      {name:'WhatsApp Helpline', number:'8801312264320', link:'https://wa.me/8801312264320', avatarUrl:''},
+      {name:'WhatsApp Helpline 2', number:'8801XXXXXXXXX', link:'https://wa.me/8801XXXXXXXXX', avatarUrl:''}
+    ];
+
+    document.getElementById('telegram-agents-list').innerHTML = tgAgents.map(ag=>`
+      <a href="${esc(ag.link)}" target="_blank" rel="noopener" class="flex items-center gap-2.5 p-2 rounded-xl bg-card border border-white/5 hover:border-violet/40 transition">
+        <div class="w-8 h-8 rounded-full bg-cardhi overflow-hidden flex-shrink-0 flex items-center justify-center">
+          ${ag.avatarUrl ? `<img src="${esc(ag.avatarUrl)}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<svg width=16 height=16 viewBox=\\'0 0 24 24\\' fill=none stroke=%23665F82 stroke-width=2><circle cx=12 cy=8 r=4/><path d=\\'M4 21c1.5-4 5-6 8-6s6.5 2 8 6\\'/></svg>'">` : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#665F82" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>`}
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold truncate">${esc(ag.name)}</p>
+          <p class="text-[10px] text-muted truncate">@${esc(ag.username || (ag.link||'').split('/').pop())}</p>
+        </div>
+        <span class="text-[10px] bg-cyan/15 text-cyan px-2 py-1 rounded-md font-medium flex-shrink-0">Join</span>
+      </a>
+    `).join('');
+
+    document.getElementById('whatsapp-agents-list').innerHTML = waAgents.map(ag=>`
+      <a href="${esc(ag.link)}" target="_blank" rel="noopener" class="flex items-center gap-2.5 p-2 rounded-xl bg-card border border-white/5 hover:border-success/40 transition">
+        <div class="w-8 h-8 rounded-full bg-cardhi overflow-hidden flex-shrink-0 flex items-center justify-center">
+          ${ag.avatarUrl ? `<img src="${esc(ag.avatarUrl)}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<svg width=16 height=16 viewBox=\\'0 0 24 24\\' fill=none stroke=%23665F82 stroke-width=2><circle cx=12 cy=8 r=4/><path d=\\'M4 21c1.5-4 5-6 8-6s6.5 2 8 6\\'/></svg>'">` : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#665F82" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>`}
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold truncate">${esc(ag.name)}</p>
+          <p class="text-[10px] text-muted truncate">+${esc(ag.number || (ag.link||'').split('/').pop())}</p>
+        </div>
+        <span class="text-[10px] bg-success/15 text-success px-2 py-1 rounded-md font-medium flex-shrink-0">Chat</span>
+      </a>
+    `).join('');
+
+  },err=>console.error('support settings load error',err));
+}
+loadAdminSettings();
+
+function toggleSupportMenu(){
+  const menu = document.getElementById('support-submenu');
+  menu.classList.toggle('hidden');
+}
+
+function switchView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
+  window.scrollTo({top:0});
+}
+
+/* Auth Logic with Proper Name Saving */
+auth.onAuthStateChanged(user=>{
+  currentUser=user;
+  if(unsubUserDoc) unsubUserDoc();
+  if(unsubOrders) unsubOrders();
+  if(unsubTopups) unsubTopups();
+  if(unsubCodes) unsubCodes();
+  if(user){
+    document.getElementById('auth-box').classList.add('hidden');
+    document.getElementById('profile-box').classList.remove('hidden');
+    document.getElementById('orders-signedout').classList.add('hidden');
+    document.getElementById('header-avatar-btn').textContent=(user.email||'U')[0].toUpperCase();
+    unsubUserDoc=db.collection('users').doc(user.uid).onSnapshot(snap=>{
+      if(snap.exists){ userProfile=snap.data(); }
+      else {
+        userProfile={name:user.displayName||'AR BD user',email:user.email||'',balance:0};
+        db.collection('users').doc(user.uid).set({...userProfile,createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      }
+      renderProfile();
+    },err=>console.error(err));
+    listenOrders(); listenTopups(); listenCodes();
+  } else {
+    document.getElementById('auth-box').classList.remove('hidden');
+    document.getElementById('profile-box').classList.add('hidden');
+    document.getElementById('header-avatar-btn').textContent='?';
+    document.getElementById('wallet-balance-header').textContent=money(0);
+    renderOrdersSignedOut(); renderCodesSignedOut();
+  }
+});
+
+function toggleAuthMode(){
+  authMode=authMode==='signin'?'signup':'signin';
+  document.getElementById('auth-title').textContent=authMode==='signin'?'Welcome back':'Create your account';
+  document.getElementById('auth-sub').textContent=authMode==='signin'?'Sign in to track orders, wallet and codes.':'Join AR BD SHOP in a few seconds.';
+  document.getElementById('auth-name').classList.toggle('hidden',authMode==='signin');
+  document.getElementById('auth-submit-btn').textContent=authMode==='signin'?'Sign in':'Create account';
+  document.getElementById('auth-toggle-btn').textContent=authMode==='signin'?"New here? Create an account":"Already have an account? Sign in";
+  document.getElementById('auth-forgot-btn').classList.toggle('hidden',authMode!=='signin');
+  document.getElementById('auth-error').classList.add('hidden');
+}
+
+function togglePasswordVisibility(){
+  const input=document.getElementById('auth-password');
+  input.type = input.type==='password' ? 'text' : 'password';
+}
+
+async function handleForgotPassword(){
+  const email=document.getElementById('auth-email').value.trim();
+  const errEl=document.getElementById('auth-error');
+  errEl.classList.add('hidden');
+  if(!email){ errEl.textContent='Enter your email above first, then tap "Forgot password?".'; errEl.classList.remove('hidden'); return; }
+  try{
+    await auth.sendPasswordResetEmail(email);
+    showToast('Password reset link sent to '+email);
+  }catch(e){ errEl.textContent=friendlyAuthError(e.code); errEl.classList.remove('hidden'); }
+}
+
+async function handleAuthSubmit(){
+  const email=document.getElementById('auth-email').value.trim();
+  const password=document.getElementById('auth-password').value;
+  const name=document.getElementById('auth-name').value.trim();
+  const errEl=document.getElementById('auth-error');
+  errEl.classList.add('hidden');
+  if(!email||!password){ errEl.textContent='Enter your email and password.'; errEl.classList.remove('hidden'); return; }
+  if(authMode==='signup' && !name){ errEl.textContent='Enter your full name.'; errEl.classList.remove('hidden'); return; }
+
+  const btn=document.getElementById('auth-submit-btn');
+  btn.disabled=true; btn.textContent='Please wait…';
+  try{
+    if(authMode==='signup'){
+      const cred=await auth.createUserWithEmailAndPassword(email,password);
+      await db.collection('users').doc(cred.user.uid).set({
+        name: name,
+        email: email,
+        balance: 0,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      showToast('Account created — welcome!');
+    } else {
+      await auth.signInWithEmailAndPassword(email,password);
+      showToast('Signed in');
+    }
+    switchView('home');
+  }catch(e){ errEl.textContent=friendlyAuthError(e.code); errEl.classList.remove('hidden'); }
+  finally{ btn.disabled=false; btn.textContent=authMode==='signin'?'Sign in':'Create account'; }
+}
+function friendlyAuthError(code){
+  const map={'auth/invalid-email':'That email address looks invalid.','auth/user-not-found':'No account found with that email.','auth/wrong-password':'Incorrect password. Try again.','auth/email-already-in-use':'An account already exists with that email.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-credential':'Incorrect email or password.'};
+  return map[code]||'Something went wrong. Please try again.';
+}
+function doSignOut(){ auth.signOut(); showToast('Signed out'); }
+
+function renderProfile(){
+  document.getElementById('wallet-balance-header').textContent=money(userProfile.balance);
+  document.getElementById('profile-balance').textContent=money(userProfile.balance);
+  document.getElementById('profile-name').textContent=userProfile.name||'AR BD user';
+  document.getElementById('profile-email').textContent=userProfile.email||'';
+  document.getElementById('profile-avatar').textContent=(userProfile.name||userProfile.email||'U')[0].toUpperCase();
+  document.getElementById('profile-uid').textContent=currentUser?currentUser.uid.slice(0,10)+'…':'—';
+  document.getElementById('header-avatar-btn').textContent=(userProfile.name||userProfile.email||'U')[0].toUpperCase();
+
+  const totalOrders = userOrdersList.length;
+  const totalSpent = userOrdersList.reduce((acc, o)=>acc+(Number(o.price)||0), 0);
+  const lastOrderName = userOrdersList.length ? (userOrdersList[0].itemName || 'Package') : 'None';
+
+  document.getElementById('profile-total-orders').textContent = totalOrders;
+  document.getElementById('profile-total-spent').textContent = money(totalSpent);
+  document.getElementById('profile-last-order').textContent = lastOrderName;
+}
+
+function refreshWallet(manual){
+  const icon=document.getElementById('wallet-refresh-icon');
+  icon.style.transition='transform .5s ease'; icon.style.transform='rotate(360deg)';
+  setTimeout(()=>icon.style.transform='rotate(0deg)',500);
+  if(!currentUser){ if(manual) showToast('Sign in to view your wallet',true); return; }
+  db.collection('users').doc(currentUser.uid).get().then(snap=>{ if(snap.exists){ userProfile=snap.data(); renderProfile(); if(manual) showToast('Balance updated'); } })
+    .catch(()=>{ if(manual) showToast("Couldn't refresh — check your connection",true); });
+}
+
+/* Categories */
+function renderCategorySkeleton(){
+  document.getElementById('category-grid').innerHTML=Array.from({length:4}).map(()=>`<div class="rounded-2xl bg-card p-3 h-28 skeleton"></div>`).join('');
+}
+renderCategorySkeleton();
+db.collection('categories').orderBy('order','asc').onSnapshot(snap=>{
+  categoriesCache=[];
+  snap.forEach(doc=>categoriesCache.push({id:doc.id,...doc.data()}));
+  renderCategories();
+},err=>{ console.error(err); document.getElementById('category-grid').innerHTML=''; document.getElementById('home-empty').classList.remove('hidden'); });
+
+function renderCategories(){
+  const grid=document.getElementById('category-grid');
+  document.getElementById('home-cat-count').textContent=categoriesCache.length?categoriesCache.length+' available':'';
+  if(!categoriesCache.length){ grid.innerHTML=''; document.getElementById('home-empty').classList.remove('hidden'); return; }
+  document.getElementById('home-empty').classList.add('hidden');
+  grid.innerHTML=categoriesCache.map(cat=>`
+    <button onclick="openCategory('${cat.id}')" class="relative overflow-hidden rounded-2xl bg-card border border-white/5 p-3 text-left active:scale-[0.97] transition">
+      <div class="w-full h-16 rounded-lg bg-cardhi mb-2 overflow-hidden flex items-center justify-center">
+        ${cat.image?`<img src="${cat.image}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'">`:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="1.6"><path d="M12 2L4 9L12 22L20 9L12 2Z"/></svg>`}
+      </div>
+      <p class="text-[13px] font-semibold leading-tight truncate">${cat.name||'Unnamed'}</p>
+      <p class="text-[10px] text-muted mt-0.5">Tap to view packages</p>
+    </button>`).join('');
+}
+
+function openCategory(catId){
+  const cat=categoriesCache.find(c=>c.id===catId); if(!cat) return;
+  selectedCategory=cat;
+  document.getElementById('cat-modal-title').textContent=cat.name||'Category';
+  document.getElementById('cat-modal-img').src=cat.image||'';
+  const wrap=document.getElementById('cat-modal-packages');
+  wrap.innerHTML=`<div class="h-16 rounded-xl skeleton"></div><div class="h-16 rounded-xl skeleton"></div><div class="h-16 rounded-xl skeleton"></div>`;
+  openModal('modal-category');
+  db.collection('categories').doc(catId).collection('packages').orderBy('price','asc').get()
+    .then(snap=>{
+      if(snap.empty){ wrap.innerHTML=`<p class="text-sm text-muted text-center py-8">No packages in this category yet.</p>`; return; }
+      wrap.innerHTML=snap.docs.map(d=>{ const p=d.data(); const oos=!!p.outOfStock; return `
+        <div class="flex items-center gap-3 rounded-xl bg-card border border-white/5 p-3 ${oos?'opacity-60':''}">
+          <div class="w-11 h-11 rounded-lg bg-cardhi flex-shrink-0 overflow-hidden flex items-center justify-center">
+            ${p.image?`<img src="${p.image}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'">`:`<span class="diamond-dot"></span>`}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium truncate">${p.name||'Package'}</p>
+            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <p class="text-xs text-gold font-semibold">${money(p.price)}</p>
+              ${oos?'<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-danger/15 text-danger">Out of Stock</span>':''}
+            </div>
+          </div>
+          ${oos
+            ? `<button disabled class="px-3.5 h-9 rounded-lg bg-white/5 text-muted text-xs font-semibold cursor-not-allowed whitespace-nowrap">Out of Stock</button>`
+            : `<button onclick='openPurchase(${JSON.stringify(d.id)})' class="px-3.5 h-9 rounded-lg bg-gradient-to-r from-violet to-violetdk text-xs font-semibold active:scale-95 transition">Buy</button>`}
+        </div>`; }).join('');
+      window.__currentPackages={};
+      snap.docs.forEach(d=>window.__currentPackages[d.id]={id:d.id,...d.data()});
+    }).catch(err=>{ console.error(err); wrap.innerHTML=`<p class="text-sm text-danger text-center py-8">Couldn't load packages.</p>`; });
+}
+
+function openPurchase(pkgId){
+  const pkg=(window.__currentPackages||{})[pkgId]; if(!pkg) return;
+  if(pkg.outOfStock){ showToast('This package is currently out of stock',true); return; }
+  if(!currentUser){ closeModal('modal-category'); showToast('Sign in first to make a purchase',true); switchView('account'); return; }
+  selectedPackage=pkg;
+  document.getElementById('purchase-pkg-name').textContent=pkg.name||'Package';
+  document.getElementById('purchase-cat-name').textContent=selectedCategory?selectedCategory.name:'';
+  document.getElementById('purchase-pkg-price').textContent=money(pkg.price);
+  document.getElementById('purchase-uid-input').value='';
+  document.getElementById('purchase-uid-wrap').classList.toggle('hidden',pkg.type==='code');
+  const insufficient=Number(userProfile.balance||0)<Number(pkg.price||0);
+  document.getElementById('purchase-balance-warning').classList.toggle('hidden',!insufficient);
+  document.getElementById('purchase-confirm-btn').textContent=insufficient?'Add money to continue':'Confirm & pay';
+  openModal('modal-purchase');
+}
+
+async function confirmPurchase(){
+  if(!currentUser||!selectedPackage) return;
+  const price=Number(selectedPackage.price||0);
+  if(Number(userProfile.balance||0)<price){ closeModal('modal-purchase'); showToast('Insufficient balance — redirecting to Add money',true); switchView('addmoney'); return; }
+  const isCodeType = selectedPackage.type==='code';
+  const needsUid = !isCodeType;
+  const playerUid=document.getElementById('purchase-uid-input').value.trim();
+  if(needsUid&&!playerUid){ showToast('Enter your player UID to continue',true); return; }
+  const btn=document.getElementById('purchase-confirm-btn');
+  btn.disabled=true; btn.textContent='Processing…';
+  const userRef=db.collection('users').doc(currentUser.uid);
+  const orderRef=db.collection('orders').doc();
+  const catId=selectedCategory?selectedCategory.id:null;
+  const pkgId=selectedPackage.id;
+
+  try{
+    await db.runTransaction(async(tx)=>{
+      if(!catId) throw new Error('NO_CATEGORY');
+      const pkgRef=db.collection('categories').doc(catId).collection('packages').doc(pkgId);
+      const pkgSnap=await tx.get(pkgRef);
+      if(!pkgSnap.exists) throw new Error('NO_PACKAGE');
+      if(pkgSnap.data().outOfStock) throw new Error('OUT_OF_STOCK');
+
+      const userSnap=await tx.get(userRef);
+      const balance=Number((userSnap.data()||{}).balance||0);
+      if(balance<price) throw new Error('INSUFFICIENT_BALANCE');
+
+      let deliveredCode='';
+      let codeDocRef=null;
+
+      if(isCodeType){
+        const stockQuery=pkgRef.collection('stock').where('used','==',false).limit(1);
+        const stockSnap=await tx.get(stockQuery);
+        if(stockSnap.empty) throw new Error('OUT_OF_STOCK');
+        const codeDoc=stockSnap.docs[0];
+        codeDocRef=codeDoc.ref;
+        deliveredCode=codeDoc.data().code||'';
+      }
+
+      tx.update(userRef,{balance:balance-price});
+
+      if(isCodeType && codeDocRef){
+        tx.update(codeDocRef,{used:true,usedBy:currentUser.uid,usedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      }
+
+      tx.set(orderRef,{
+        uid:currentUser.uid,
+        userEmail:currentUser.email||'',
+        categoryName:selectedCategory?selectedCategory.name:'',
+        itemName:selectedPackage.name||'',
+        price,
+        playerUid:needsUid?playerUid:'',
+        paymentMethod:'Wallet',
+        status:isCodeType?'Completed':'Pending',
+        code:isCodeType?deliveredCode:'',
+        createdAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    showToast(isCodeType?'Purchased! Check My Codes':'Order placed — check My Orders');
+    closeModal('modal-purchase'); closeModal('modal-category');
+    switchView(isCodeType?'codes':'orders');
+  }catch(e){
+    console.error(e);
+    let msg="Couldn't complete purchase, try again";
+    if(e.message==='INSUFFICIENT_BALANCE') msg='Insufficient balance';
+    if(e.message==='OUT_OF_STOCK') msg='Sorry, this package is out of stock right now';
+    showToast(msg,true);
+  }
+  finally{ btn.disabled=false; btn.textContent='Confirm & pay'; }
+}
+
+/* Orders */
+function listenOrders(){
+  const list=document.getElementById('orders-list');
+  list.innerHTML=`<div class="h-20 rounded-xl skeleton"></div>`;
+  unsubOrders=db.collection('orders').where('uid','==',currentUser.uid).onSnapshot(snap=>{
+    if(snap.empty){
+      userOrdersList=[];
+      renderProfile();
+      list.innerHTML=''; document.getElementById('orders-empty').classList.remove('hidden'); return;
+    }
+    document.getElementById('orders-empty').classList.add('hidden');
+    const docs=snap.docs.slice().sort((a,b)=>{ const ta=a.data().createdAt?a.data().createdAt.toMillis():0; const tb=b.data().createdAt?b.data().createdAt.toMillis():0; return tb-ta; });
+    userOrdersList=docs.map(d=>d.data());
+    renderProfile();
+    list.innerHTML=docs.map(d=>{ const o=d.data(); return `
+      <div class="rounded-xl bg-card border border-white/5 p-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold truncate">${o.itemName||'Item'}</p>
+            <p class="text-[11px] text-muted truncate">${o.categoryName||''}${o.playerUid?' • UID: '+o.playerUid:''}</p>
+          </div>
+          ${statusPill(o.status||'Pending')}
+        </div>
+        <div class="flex items-center justify-between mt-2.5 pt-2.5 border-t border-white/5">
+          <span class="text-[11px] text-muted">${timeAgo(o.createdAt)}</span>
+          <span class="text-sm font-semibold text-gold">${money(o.price)}</span>
+        </div>
+      </div>`; }).join('');
+  },err=>console.error('orders listen error',err));
+}
+function renderOrdersSignedOut(){
+  document.getElementById('orders-list').innerHTML='';
+  document.getElementById('orders-empty').classList.add('hidden');
+  document.getElementById('orders-signedout').classList.remove('hidden');
+}
+
+/* Codes */
+function listenCodes(){
+  const list=document.getElementById('codes-list');
+  unsubCodes=db.collection('orders').where('uid','==',currentUser.uid).where('status','==','Completed').onSnapshot(snap=>{
+    const withCode=snap.docs.filter(d=>(d.data().code||'').trim().length>0);
+    if(!withCode.length){ list.innerHTML=''; document.getElementById('codes-empty').classList.remove('hidden'); return; }
+    document.getElementById('codes-empty').classList.add('hidden');
+    const docs=withCode.slice().sort((a,b)=>{ const ta=a.data().createdAt?a.data().createdAt.toMillis():0; const tb=b.data().createdAt?b.data().createdAt.toMillis():0; return tb-ta; });
+    list.innerHTML=docs.map(d=>{ const o=d.data(); return `
+      <div class="rounded-xl bg-card border border-white/5 p-3.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold truncate">${o.itemName||'Item'}</p>
+          <p class="text-xs text-cyan font-mono mt-0.5 truncate">${o.code}</p>
+        </div>
+        <button onclick="copyCode('${o.code.replace(/'/g,"\\'")}')" class="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9C93B8" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>`; }).join('');
+  },err=>console.error('codes listen error',err));
+}
+function renderCodesSignedOut(){ document.getElementById('codes-list').innerHTML=''; document.getElementById('codes-empty').classList.add('hidden'); }
+function copyCode(code){ navigator.clipboard?.writeText(code).then(()=>showToast('Code copied')).catch(()=>showToast('Could not copy',true)); }
+
+/* Add Money */
+db.collection('paymentMethods').onSnapshot(snap=>{
+  paymentMethodsCache=[];
+  snap.forEach(doc=>paymentMethodsCache.push({id:doc.id,...doc.data()}));
+  renderPaymentMethodsDropdown();
+},err=>console.error('payment methods error',err));
+
+function renderPaymentMethodsDropdown(){
+  const select=document.getElementById('topup-method');
+  if(!paymentMethodsCache.length){ select.innerHTML=`<option value="">No methods available</option>`; return; }
+  select.innerHTML=`<option value="">Select payment method</option>`+paymentMethodsCache.map(m=>`<option value="${m.method}" data-number="${m.number}" data-type="${m.type || 'Personal'}">${m.method} (${m.type || 'Personal'})</option>`).join('');
+}
+
+function updatePaymentAgentInfo(){
+  const select=document.getElementById('topup-method');
+  const step3Box=document.getElementById('topup-step3-box');
+  const selectedOpt=select.options[select.selectedIndex];
+
+  if(!select.value){
+    step3Box.classList.add('hidden');
+    return;
+  }
+
+  const number=selectedOpt.getAttribute('data-number')||'—';
+  const type=selectedOpt.getAttribute('data-type')||'Personal';
+
+  document.getElementById('agent-type-label').textContent=`${select.value} ${type} Number`;
+  document.getElementById('agent-number-display').textContent=number;
+  step3Box.classList.remove('hidden');
+}
+
+function copyAgentNumber(){
+  const num=document.getElementById('agent-number-display').textContent;
+  if(num && num!=='—'){
+    navigator.clipboard?.writeText(num).then(()=>showToast('Agent number copied!')).catch(()=>showToast('Could not copy',true));
+  }
+}
+
+async function submitTopupRequest(){
+  if(!currentUser){ showToast('Sign in to submit a top-up request',true); switchView('account'); return; }
+  if(topupSubmitting) return;
+
+  const method=document.getElementById('topup-method').value;
+  const amount=Number(document.getElementById('topup-amount').value);
+  const trxId=document.getElementById('topup-trxid').value.trim();
+  const number=document.getElementById('topup-number').value.trim();
+
+  if(!method){ showToast('Select a payment method',true); return; }
+  if(!amount||amount<=0){ showToast('Enter a valid amount',true); return; }
+  if(!trxId){ showToast('Enter the transaction ID (TrxID)',true); return; }
+  if(!number){ showToast('Enter your sender phone number',true); return; }
+
+  topupSubmitting=true;
+  const btn=document.getElementById('topup-submit-btn');
+  btn.disabled=true; btn.textContent='Submitting…';
+  try{
+    await db.collection('topupRequests').add({
+      uid:currentUser.uid,
+      userEmail:currentUser.email||'',
+      method,
+      amount,
+      trxId:trxId.toUpperCase(),
+      number,
+      status:'Pending',
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    showToast('Top-up request submitted successfully! Pending approval.');
+    document.getElementById('topup-amount').value='';
+    document.getElementById('topup-trxid').value='';
+    document.getElementById('topup-number').value='';
+    document.getElementById('topup-method').value='';
+    document.getElementById('topup-step3-box').classList.add('hidden');
+  }catch(e){ console.error(e); showToast("Couldn't submit request, try again",true); }
+  finally{ topupSubmitting=false; btn.disabled=false; btn.textContent='Submit Top-up Request'; }
+}
+
+function listenTopups(){
+  const list=document.getElementById('topup-requests-list');
+  unsubTopups=db.collection('topupRequests').where('uid','==',currentUser.uid).onSnapshot(snap=>{
+    if(snap.empty){ list.innerHTML=`<p class="text-xs text-muted text-center py-4">No top-up requests submitted yet.</p>`; return; }
+    const docs=snap.docs.slice().sort((a,b)=>{ const ta=a.data().createdAt?a.data().createdAt.toMillis():0; const tb=b.data().createdAt?b.data().createdAt.toMillis():0; return tb-ta; });
+    list.innerHTML=docs.map(d=>{ const r=d.data(); return `
+      <div class="flex items-center justify-between rounded-lg bg-card border border-white/5 px-3 py-2.5">
+        <div>
+          <p class="text-xs font-medium">${r.method} • ${money(r.amount)}</p>
+          <p class="text-[10px] text-muted font-mono">TrxID: ${r.trxId}</p>
+        </div>
+        ${statusPill(r.status||'Pending')}
+      </div>`; }).join('');
+  },err=>console.error('topups listen error',err));
+}
+
+toggleAuthMode();
+</script>
+</body>
+  </html>
